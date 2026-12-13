@@ -158,15 +158,15 @@ void Stop_Watch_Loop()
 			PrevFrame = NewTime;
 			if (StopWatchState == COUNTING)
 			{
-				StopWatchValue = NewTime - CountingFrom;
+				StopWatchValue = NewTime - CountingFrom-21*60*60;
 
 				char buffer[64];
 
 				struct tm *GetValue = localtime(&StopWatchValue);
 				strftime(buffer, sizeof(buffer), "%H:%M:%S", GetValue);
 
-				int textlen = snprintf(NULL, 0, "%s", ctime(&StopWatchValue));
-				mvprintw(MonitorHeight, center_x- (textlen / 2), "%s", ctime(&StopWatchValue));
+				int textlen = snprintf(NULL, 0, buffer, ctime(&StopWatchValue));
+				mvprintw(MonitorHeight, center_x- (textlen / 2), buffer, ctime(&StopWatchValue));
 			}
 		}
 		
