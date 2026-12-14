@@ -1,6 +1,7 @@
 #include <ncurses.h>
 #include <time.h>
 #include <stdio.h>
+#include "time2.h"
 
 #define REFRESH_RATE 30
 #define FRAME_TIME (1.0/REFRESH_RATE)
@@ -124,10 +125,13 @@ int StopWatchManageInput(int state, char ch);
 
 void Stop_Watch_Loop()
 {
-	time_t StopWatchValue = 0;
+	//in seconds
+	double StopWatchValue = 0;
+	
 	time_t now;
-	time_t PrevFrame = now;
-	time_t CountingFrom = 0;
+	struct timespec PrevFrame;
+	timespec_get(&PrevFrame, TIME_UTC);
+	struct timespec CountingFrom = {.tv_sec = 0, .tv_nsec = 0};
 
 	/*Stop watch states*/
 	#define STOPPED 0
@@ -151,22 +155,35 @@ void Stop_Watch_Loop()
 	while(true)
 	{
 		ch = getch();
-		time_t NewTime = time(NULL);
+		struct timespec NewTime;
+		timespec_get(&NewTime, TIME_UTC);
 
-		if (NewTime - PrevFrame >= FRAME_TIME)
+		double diff = 
+			timespec_to_sec(&NewTime)
+			- timespec_to_sec(&PrevFrame);
+
+		if (StopWatchState == COUNTING)
+		{
+			StopWatchValue += diff;
+		}
+
+		if (diff >= FRAME_TIME)
 		{
 			PrevFrame = NewTime;
 			if (StopWatchState == COUNTING)
 			{
-				StopWatchValue = NewTime - CountingFrom-21*60*60;
 
 				char buffer[64];
 
-				struct tm *GetValue = localtime(&StopWatchValue);
-				strftime(buffer, sizeof(buffer), "%H:%M:%S", GetValue);
+				int milsec = (int)(StopWatchValue * 1000.0);
+				milsec -= (int)StopWatchValue % 1000;
 
-				int textlen = snprintf(NULL, 0, buffer, ctime(&StopWatchValue));
-				mvprintw(MonitorHeight, center_x- (textlen / 2), buffer, ctime(&StopWatchValue));
+				int sec = (int)(StopWatchValue) % 60;
+				int min = ((int)StopWatchValue - sec) / 60;
+				int hor = ((int)StopWatchValue - sec - min) / (60*60);
+
+				snprintf(buffer, sizeof(buffer), "%d:%d:%d:%d", hor, min, sec, milsec);
+				mvprintw(MonitorHeight, center_x- (textlen / 2), "%d:%d:%d:%d", hor, min, sec, milsec);
 			}
 		}
 		
@@ -175,7 +192,7 @@ void Stop_Watch_Loop()
 		switch (Input_Signal)
 		{
 			case (START_STOPWATCH):
-				CountingFrom = time(NULL);
+				timespec_get(&CountingFrom, TIME_UTC);
 				StopWatchState = COUNTING;
 				break;
 		}
